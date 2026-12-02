@@ -31,7 +31,7 @@ def list_audit_records(
         stmt = stmt.where(AuditLog.action == action)
     if entity_type is not None:
         stmt = stmt.where(AuditLog.entity_type == entity_type)
-    stmt = stmt.order_by(AuditLog.id.desc()).offset(skip).limit(limit)
+    stmt = stmt.order_by(AuditLog.timestamp.desc(), AuditLog.id.desc()).offset(skip).limit(limit)
     return db.execute(stmt).scalars().all()
 
 

@@ -24,7 +24,7 @@ def _check_agent_ownership(
 
     Uses a single query to avoid disclosing agent existence to non-owners.
     """
-    stmt = select(Agent).where(Agent.id == agent_id, Agent.user_id == current_user.id)
+    stmt = select(Agent).where(Agent.id == agent_id, Agent.user_id == current_user.id, Agent.deleted_at.is_(None))
     result = db.execute(stmt)
     agent = result.scalar_one_or_none()
     if agent is None:
@@ -108,6 +108,7 @@ def list_tasks(
         select(Task)
         .join(Task.agent)
         .where(Agent.user_id == current_user.id)
+        .order_by(Task.created_at.desc(), Task.id.desc())
         .offset(skip)
         .limit(min(limit, 100))
     )

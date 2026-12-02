@@ -104,7 +104,7 @@ def list_metrics(
         stmt = stmt.where(Metric.run_id == run_id)
 
     # Order by newest first
-    stmt = stmt.order_by(Metric.timestamp.desc())
+    stmt = stmt.order_by(Metric.timestamp.desc(), Metric.id.desc())
 
     # Pagination
     stmt = stmt.offset(skip).limit(min(limit, 100))

@@ -122,7 +122,7 @@ def list_logs(
         stmt = stmt.where(Log.timestamp <= end_time)
 
     # Order by newest first
-    stmt = stmt.order_by(Log.timestamp.desc())
+    stmt = stmt.order_by(Log.timestamp.desc(), Log.id.desc())
 
     # Pagination
     stmt = stmt.offset(skip).limit(min(limit, 100))

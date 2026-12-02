@@ -134,7 +134,7 @@ def list_events(
         .join(Event.run)
         .join(Run.agent)
         .where(Agent.user_id == current_user.id)
-        .order_by(Event.timestamp.desc())
+        .order_by(Event.timestamp.desc(), Event.id.desc())
     )
     result = db.execute(stmt)
     return result.scalars().all()

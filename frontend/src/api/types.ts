@@ -147,16 +147,24 @@ export interface MemoryTurn {
 
 export interface ChatResult {
   run_id: number
+  conversation_title: string
   model: string
   reply: string
   memory_messages_used: number
-  context_original_chars: number
-  context_sent_chars: number
+  context_original_tokens: number
+  context_sent_tokens: number
   context_reduction_pct: number
+  recent_messages: number
+  recalled_exchanges: number
+  condensed_exchanges: number
+  dropped_exchanges: number
+  pinned: boolean
+  summary_used: boolean
   summary_updated: boolean
 }
 
 export interface MemorySummary {
+  conversation_id: number
   agent_id: number
   summary: string
   summarized_through_id: number
@@ -164,4 +172,43 @@ export interface MemorySummary {
   source_chars: number
   summary_chars: number
   reduction_pct: number
+}
+
+export interface Conversation {
+  id: number
+  agent_id: number
+  title: string
+  message_count: number
+  preview: string
+  created_at: string
+  updated_at: string
+}
+
+export interface ConversationMessages {
+  conversation_id: number
+  agent_id: number
+  messages: MemoryTurn[]
+}
+
+export interface ContextStatus {
+  conversation_id: number
+  state: 'empty' | 'verbatim' | 'compressing'
+  message: string
+  message_count: number
+  total_tokens: number
+  unsummarized_messages: number
+  unsummarized_tokens: number
+  summarized_messages: number
+  summary_tokens: number
+  recent_limit_messages: number
+  recent_limit_tokens: number
+  token_budget: number
+  summarizing: boolean
+  summary_trigger: 'manual' | 'auto' | null
+  summary_error: string | null
+}
+
+export interface SummaryJob {
+  started: boolean
+  message: string
 }

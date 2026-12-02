@@ -29,6 +29,8 @@ class Agent(Base):
     version: Mapped[str] = mapped_column(String(20), nullable=False, server_default="1.0.0")
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now(), onupdate=func.now())
+    # Set when the user deletes an agent that has history. The row stays (history is append-only) but is hidden.
+    deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
 
     # Relationships
     user: Mapped["User"] = relationship("User", back_populates="agents")

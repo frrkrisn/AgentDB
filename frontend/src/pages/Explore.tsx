@@ -4,7 +4,7 @@ import { api } from '../api/client'
 import type { AgentCost, AgentOverview, AgentSummary, AlertFiring, AlertRule, AuditRecord, ChainVerification, LatencyAnomaly, LogItem, RunItem } from '../api/types'
 import { useApi } from '../api/useApi'
 import { THEMES, useApp } from '../state'
-import { Badge, Card, Modal, PageHeader, Table, ago } from '../components/ui'
+import { Badge, Card, Modal, PageHeader, Table, Time } from '../components/ui'
 
 const tip = { contentStyle: { border: '3px solid var(--ink)', borderRadius: 0, background: 'var(--surface)', color: 'var(--ink)' } }
 
@@ -30,7 +30,7 @@ export function Runs() {
       <Notice error={runs.error} />
       <Table
         head={['Run', 'Agent', 'Status', 'Started', 'Completed']}
-        rows={list.map((r) => [`#${r.id}`, agentName(r.agent_id), <Badge v={r.status} />, ago(r.started_at), r.completed_at ? ago(r.completed_at) : '—'])}
+        rows={list.map((r) => [`#${r.id}`, agentName(r.agent_id), <Badge v={r.status} />, <Time iso={r.started_at} />, <Time iso={r.completed_at} />])}
       />
     </>
   )
@@ -56,7 +56,7 @@ export function Logs() {
       <Notice error={logs.error} />
       <Table
         head={['Time', 'Severity', 'Run', 'Message']}
-        rows={(logs.data ?? []).map((l) => [ago(l.timestamp), <Badge v={l.severity} />, `#${l.run_id}`, <span className="mono">{l.message}</span>])}
+        rows={(logs.data ?? []).map((l) => [<Time iso={l.timestamp} />, <Badge v={l.severity} />, `#${l.run_id}`, <span className="mono">{l.message}</span>])}
       />
     </>
   )
@@ -177,6 +177,7 @@ export function Alerts() {
                 ? `≥ ${a.threshold_value} failed runs in ${a.time_window_minutes} min`
                 : `${a.metric_name} ${a.condition_operator} ${a.threshold_value}`}
               <br />{a.agent_id ? `agent #${a.agent_id}` : 'all your agents'}
+              <br />{a.last_triggered_at ? <>last fired <Time iso={a.last_triggered_at} /></> : 'never fired'} · created <Time iso={a.created_at} />
             </p>
             <div className="row">
               <button className="btn alt2" onClick={() => run(() => api(`/alerts/${a.id}`, { method: 'PATCH', json: { status: a.status === 'disabled' ? 'active' : 'disabled' } }))}>
@@ -223,7 +224,7 @@ export function Alerts() {
       <Modal open={viewing !== null} onClose={() => setViewing(null)} title={`History: ${viewing?.rule.rule_name ?? ''}`}>
         {viewing && (viewing.firings.length === 0
           ? <p className="mono">This rule has not fired yet.</p>
-          : <Table head={['Fired', 'Observed', 'Threshold', 'Source']} rows={viewing.firings.map((x) => [ago(x.fired_at), x.observed_value, x.threshold_value, x.run_id ? `run #${x.run_id}` : `metric #${x.metric_id}`])} />)}
+          : <Table head={['Fired', 'Observed', 'Threshold', 'Source']} rows={viewing.firings.map((x) => [<Time iso={x.fired_at} />, x.observed_value, x.threshold_value, x.run_id ? `run #${x.run_id}` : `metric #${x.metric_id}`])} />)}
       </Modal>
     </>
   )
@@ -254,7 +255,7 @@ export function Audit() {
       )}
       <Table
         head={['#', 'Chain', 'Action', 'Entity', 'When']}
-        rows={(audit.data ?? []).map((a) => [a.id, a.chain_seq ?? '—', <span className="badge">{a.action}</span>, `${a.entity_type}${a.entity_id ? ` #${a.entity_id}` : ''}`, ago(a.timestamp)])}
+        rows={(audit.data ?? []).map((a) => [a.id, a.chain_seq ?? '—', <span className="badge">{a.action}</span>, `${a.entity_type}${a.entity_id ? ` #${a.entity_id}` : ''}`, <Time iso={a.timestamp} />])}
       />
     </>
   )
