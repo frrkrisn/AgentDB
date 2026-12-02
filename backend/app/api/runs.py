@@ -27,7 +27,7 @@ TERMINAL_RUN_STATUSES = {"completed", "failed", "cancelled"}
 
 def _check_agent_ownership(db: Session, agent_id: int, current_user: User) -> Agent:
     """Return agent if it belongs to current_user, else raise 404."""
-    stmt = select(Agent).where(Agent.id == agent_id, Agent.user_id == current_user.id)
+    stmt = select(Agent).where(Agent.id == agent_id, Agent.user_id == current_user.id, Agent.deleted_at.is_(None))
     result = db.execute(stmt)
     agent = result.scalar_one_or_none()
     if agent is None:
@@ -147,6 +147,7 @@ def list_runs(
         select(Run)
         .join(Run.agent)
         .where(Agent.user_id == current_user.id)
+        .order_by(Run.started_at.desc(), Run.id.desc())
         .offset(skip)
         .limit(min(limit, 100))
     )

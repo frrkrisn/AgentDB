@@ -70,3 +70,17 @@ def test_delete_agent_with_runs_is_blocked_with_409(client, user_a, agent_a):
 def test_agent_name_is_required(client, user_a):
     response = _create(client, {"Authorization": user_a["Authorization"]}, name="   ")
     assert response.status_code == 422
+
+
+def test_archive_hides_agent_with_history_and_keeps_its_runs(client, user_a, agent_a):
+    headers = {"Authorization": user_a["Authorization"]}
+    run = client.post("/api/v1/runs", headers=headers, json={"agent_id": agent_a["id"]})
+    assert run.status_code == 201, run.text
+    response = client.delete(f"/api/v1/agents/{agent_a['id']}?archive=true", headers=headers)
+    assert response.status_code == 204
+    # Hidden from the list and from direct access, and unusable for new runs.
+    assert agent_a["id"] not in [a["id"] for a in client.get("/api/v1/agents", headers=headers).json()]
+    assert client.get(f"/api/v1/agents/{agent_a['id']}", headers=headers).status_code == 404
+    assert client.post("/api/v1/runs", headers=headers, json={"agent_id": agent_a["id"]}).status_code == 404
+    # The recorded run history is untouched.
+    assert run.json()["id"] in [r["id"] for r in client.get("/api/v1/runs", headers=headers).json()]

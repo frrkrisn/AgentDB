@@ -31,7 +31,11 @@ From the repository root:
    variable and is not saved in MySQL. Leave it blank if you only want the observability
    dashboard.
 
-4. Build and start the services:
+4. **Make sure Docker Desktop is running** (the whale icon says "Engine running").
+   Check with `docker info`; if it prints `failed to connect to the docker API ...
+   dockerDesktopLinuxEngine`, start Docker Desktop and wait until the engine is up.
+
+   Build and start the services:
 
    ```powershell
    docker compose up -d --build
@@ -77,6 +81,10 @@ event_scheduler = ON
 ### Backend setup
 
 In PowerShell, from the repository root:
+
+> Note: on a local MySQL, `log_bin_trust_function_creators` defaults to `OFF`, which
+> makes schema bootstrap fail when creating functions/triggers. Run the `SET GLOBAL`
+> statements above first.
 
 ```powershell
 Set-Location backend
@@ -143,8 +151,21 @@ Open the URL Vite prints (normally [http://127.0.0.1:5173](http://127.0.0.1:5173
 
 ## Troubleshooting
 
+- **`failed to connect to the docker API ... dockerDesktopLinuxEngine`:** Docker Desktop
+  is installed but its engine is not running. Start Docker Desktop, wait for "Engine
+  running", then re-run `docker compose up -d --build`.
+- **Chat shows `OpenRouter returned HTTP 401` / "API key expired":** the
+  `OPENROUTER_API_KEY` in `.env` is invalid or expired. Put a valid key in `.env`, then
+  run `docker compose up -d` to recreate the backend with the new value.
+- **Verify the Docker stack is healthy:** `docker compose ps` should show `db` healthy and
+  `backend`/`frontend` up; `curl http://localhost:8080/health` should return
+  `"database":"connected"`. Inspect problems with `docker compose logs backend`.
+- **A local MySQL already uses port 3306:** no conflict for Docker, because the compose
+  database is not published to the host. For Option B, point `DB_HOST`/`DB_PORT` at
+  whichever MySQL you want to use.
 - **Backend exits because settings are missing:** check that `backend/.env` exists and
-  includes `SECRET_KEY` and `DATABASE_URL`.
+  includes `SECRET_KEY` plus either `DATABASE_URL` or `DB_PASSWORD` (and the other `DB_*`
+  values).
 - **MySQL refuses to create a function or trigger:** enable
   `log_bin_trust_function_creators` as described above.
 - **Scheduled partition maintenance or hourly rollups do not run:** enable MySQL's
@@ -152,6 +173,7 @@ Open the URL Vite prints (normally [http://127.0.0.1:5173](http://127.0.0.1:5173
 - **Port already in use:** stop the process using port 8080 (Docker), 8000 (API), or
   5173 (Vite), or adjust the relevant port configuration.
 - **Database connection fails:** confirm MySQL is running and that the database name,
-  username, password, host, and port in `DATABASE_URL` are correct.
+  username, password, host, and port in `DATABASE_URL` (or the `DB_*` variables) are
+  correct.
 
 For fuller database setup notes, see [`docs/setup.md`](docs/setup.md).

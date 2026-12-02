@@ -59,7 +59,20 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
   )
 }
 
+/** The API returns UTC datetimes without a zone suffix; parse them as UTC, not browser-local time. */
+export const parseTs = (iso: string) => new Date(/(Z|[+-]\d\d:?\d\d)$/.test(iso) ? iso : `${iso}Z`)
+
+export const fmtTs = (iso: string) => parseTs(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
 export const ago = (iso: string) => {
-  const m = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 60000))
+  const sec = Math.round((Date.now() - parseTs(iso).getTime()) / 1000)
+  if (sec < 45) return 'just now'
+  const m = Math.round(sec / 60)
   return m < 60 ? `${m}m ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`
+}
+
+/** Relative time with the exact local date/time on hover. */
+export function Time({ iso }: { iso: string | null | undefined }) {
+  if (!iso) return <>—</>
+  return <span title={fmtTs(iso)}>{ago(iso)}</span>
 }

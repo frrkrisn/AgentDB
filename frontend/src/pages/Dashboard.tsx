@@ -4,7 +4,7 @@ import { api } from '../api/client'
 import type { AgentOverview, AgentSummary, AlertRule, LogItem, RunItem } from '../api/types'
 import { useApi } from '../api/useApi'
 import { useApp } from '../state'
-import { Badge, Card, Counter, PageHeader, ago } from '../components/ui'
+import { Badge, Card, Counter, PageHeader, Time, parseTs } from '../components/ui'
 
 const tip = { contentStyle: { border: '3px solid var(--ink)', borderRadius: 0, background: 'var(--surface)', color: 'var(--ink)' } }
 
@@ -37,7 +37,7 @@ export default function Dashboard() {
   // Runs per hour from the most recent runs (the list endpoint is capped at 100).
   const perHour = new Map<string, { runs: number; errors: number }>()
   for (const run of runs.data ?? []) {
-    const hour = new Date(run.started_at).toISOString().slice(11, 13) + ':00'
+    const hour = String(parseTs(run.started_at).getHours()).padStart(2, '0') + ':00'
     const bucket = perHour.get(hour) ?? { runs: 0, errors: 0 }
     bucket.runs += 1
     if (run.status === 'failed') bucket.errors += 1
@@ -108,7 +108,7 @@ export default function Dashboard() {
           {(logs.data ?? []).length === 0 && <p className="mono">No logs recorded yet.</p>}
           {(logs.data ?? []).map((l) => (
             <div key={l.id} className="row mono" style={{ padding: '8px 0', borderBottom: '2px dashed var(--ink)', fontSize: 13 }}>
-              <Badge v={l.severity} /> <span style={{ flex: 1 }}>{l.message}</span> <span>{ago(l.timestamp)}</span>
+              <Badge v={l.severity} /> <span style={{ flex: 1 }}>{l.message}</span> <span><Time iso={l.timestamp} /></span>
             </div>
           ))}
         </Card>

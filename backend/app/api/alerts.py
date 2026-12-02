@@ -7,7 +7,7 @@ Rules are stored here, but firings are never written by the API: sp_evaluate_met
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
@@ -41,7 +41,7 @@ def create_alert(
     """Create an alert rule. A rule with agent_id targets one agent you own; without it, the rule covers all your agents."""
     if payload.agent_id is not None:
         owned = db.execute(
-            select(Agent.id).where(Agent.id == payload.agent_id, Agent.user_id == current_user.id)
+            select(Agent.id).where(Agent.id == payload.agent_id, Agent.user_id == current_user.id, Agent.deleted_at.is_(None))
         ).scalar_one_or_none()
         if owned is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Agent not found or not owned by user.")
@@ -75,7 +75,7 @@ def list_alerts(
     stmt = select(Alert).where(Alert.user_id == current_user.id)
     if status_filter is not None:
         stmt = stmt.where(Alert.status == status_filter)
-    stmt = stmt.order_by(Alert.id.desc()).offset(skip).limit(limit)
+    stmt = stmt.order_by(func.coalesce(Alert.last_triggered_at, Alert.created_at).desc(), Alert.id.desc()).offset(skip).limit(limit)
     return db.execute(stmt).scalars().all()
 
 

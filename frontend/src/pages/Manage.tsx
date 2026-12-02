@@ -1,5 +1,5 @@
 import { FormEvent, useState } from 'react'
-import { api } from '../api/client'
+import { ApiError, api } from '../api/client'
 import type { AgentSummary, TaskItem } from '../api/types'
 import { useApi } from '../api/useApi'
 import { Badge, Card, Modal, PageHeader, Table } from '../components/ui'
@@ -16,9 +16,33 @@ export function Agents() {
   const [open, setOpen] = useState(false)
   const [f, setF] = useState({ name: '', model: '', environment: 'development', description: '' })
   const [err, setErr] = useState('')
+  const [deleteError, setDeleteError] = useState('')
   const [busy, setBusy] = useState(false)
   const [q, setQ] = useState('')
   const list = (agents.data ?? []).filter((a) => (a.name + a.model).toLowerCase().includes(q.toLowerCase()))
+
+  const remove = async (agent: AgentSummary) => {
+    setDeleteError('')
+    if (!window.confirm(`Delete agent "${agent.name}"? This cannot be undone.`)) return
+    try {
+      await api(`/agents/${agent.id}`, { method: 'DELETE' })
+      agents.reload()
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 409) return setDeleteError(errorText(error))
+      // History (runs, logs, events) cannot be erased, so offer to archive the agent instead.
+      const ok = window.confirm(
+        `"${agent.name}" has recorded runs, logs or events, which are kept as permanent history and cannot be erased.
+
+` +
+        'Archive it instead? It will disappear from the app, its chats and messages will be deleted, ' +
+        'and its alert rules will be disabled. Its run, log and audit history stays.')
+      if (!ok) return
+      try {
+        await api(`/agents/${agent.id}`, { method: 'DELETE', query: { archive: 'true' } })
+        agents.reload()
+      } catch (e2) { setDeleteError(errorText(e2)) }
+    }
+  }
 
   const save = async (e: FormEvent) => {
     e.preventDefault()
@@ -44,12 +68,14 @@ export function Agents() {
         <button className="btn" onClick={() => setOpen(true)}>+ Register agent</button>
       </PageHeader>
       {agents.error && <div className="err" role="alert">⚠ {agents.error}</div>}
+      {deleteError && <div className="err" role="alert">⚠ {deleteError}</div>}
       {!agents.loading && list.length === 0 && <p className="mono">No agents yet. Register one to start recording runs.</p>}
       <div className="grid g4">
         {list.map((a, i) => (
           <Card key={a.id} i={i}>
             <div className="row" style={{ justifyContent: 'space-between' }}><h3>{a.name}</h3><Badge v={a.status} /></div>
             <div className="mono" style={{ fontSize: 12, marginTop: 8 }}>MODEL: {a.model}<br />ENV: {a.environment} · v{a.version}</div>
+            <button className="btn ghost" style={{ marginTop: 12, padding: '4px 10px', fontSize: 12 }} onClick={() => remove(a)}>Delete</button>
           </Card>
         ))}
       </div>

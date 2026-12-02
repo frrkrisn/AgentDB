@@ -1,7 +1,7 @@
 from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 from app.core.config import settings
 from app.db.session import get_db
 from app.api.auth import router as auth_router
@@ -16,7 +16,7 @@ from app.api.audit import router as audit_router
 from app.api.analytics import router as analytics_router
 from app.api.errors import router as errors_router
 from app.api.chat import router as chat_router
-from app.models.memory import AgentMemory, AgentMemorySummary
+from app.models.memory import AgentMemory, AgentMemorySummary, Conversation
 from app.db.session import engine
 
 app = FastAPI(
@@ -52,9 +52,38 @@ app.include_router(chat_router)
 
 @app.on_event("startup")
 def ensure_agent_memory_table():
-    """Create the additive memory table for installations bootstrapped before this feature."""
+    """Create/upgrade the memory tables for installations bootstrapped before these features."""
+    Conversation.__table__.create(bind=engine, checkfirst=True)
     AgentMemory.__table__.create(bind=engine, checkfirst=True)
     AgentMemorySummary.__table__.create(bind=engine, checkfirst=True)
+    with engine.begin() as conn:
+        if "deleted_at" not in {c["name"] for c in inspect(conn).get_columns("agents")}:
+            conn.execute(text("ALTER TABLE agents ADD COLUMN deleted_at DATETIME NULL"))
+        columns = {c["name"] for c in inspect(conn).get_columns("agent_memory")}
+        if "conversation_id" not in columns:
+            conn.execute(text(
+                "ALTER TABLE agent_memory ADD COLUMN conversation_id INT NULL, "
+                "ADD CONSTRAINT fk_agent_memory_conversation FOREIGN KEY (conversation_id) "
+                "REFERENCES conversations(id) ON DELETE CASCADE, "
+                "ADD INDEX idx_agent_memory_conversation (conversation_id, id)"
+            ))
+        # Legacy messages (one implicit chat per agent) become one conversation per agent.
+        legacy_agents = conn.execute(text(
+            "SELECT m.agent_id, a.user_id, MIN(m.created_at) FROM agent_memory m "
+            "JOIN agents a ON a.id = m.agent_id WHERE m.conversation_id IS NULL GROUP BY m.agent_id, a.user_id"
+        )).all()
+        for agent_id, user_id, first_at in legacy_agents:
+            summary = conn.execute(text(
+                "SELECT summary, summarized_through_id FROM agent_memory_summaries WHERE agent_id = :a"
+            ), {"a": agent_id}).first()
+            result = conn.execute(text(
+                "INSERT INTO conversations (user_id, agent_id, title, summary, summarized_through_id, created_at) "
+                "VALUES (:u, :a, 'Previous conversation', :s, :t, :c)"
+            ), {"u": user_id, "a": agent_id, "s": summary[0] if summary else "",
+                "t": summary[1] if summary else 0, "c": first_at})
+            conn.execute(text(
+                "UPDATE agent_memory SET conversation_id = :c WHERE agent_id = :a AND conversation_id IS NULL"
+            ), {"c": result.lastrowid, "a": agent_id})
 
 
 @app.get("/health", tags=["System"])
